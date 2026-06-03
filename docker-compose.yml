@@ -1,0 +1,62 @@
+services:
+
+  inventory_postgres:
+    image: postgres:16-alpine
+    container_name: inventory_postgres
+
+    environment:
+      POSTGRES_DB: inventory_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
+
+  inventory_backend:
+    build:
+      context: ./backend
+
+    container_name: inventory_backend
+
+    depends_on:
+      inventory_postgres:
+        condition: service_healthy
+
+    environment:
+      APP_NAME: Inventory Management System
+      APP_VERSION: 1.0.0
+      DATABASE_URL: postgresql://postgres:postgres@inventory_postgres:5432/inventory_db
+      FRONTEND_URL: http://localhost:5173
+
+    ports:
+      - "8000:8000"
+
+    restart: unless-stopped
+
+  inventory_frontend:
+    build:
+      context: ./frontend
+
+    container_name: inventory_frontend
+
+    depends_on:
+      - inventory_backend
+
+    ports:
+      - "5173:5173"
+
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
